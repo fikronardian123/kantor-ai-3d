@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Kantor AI 3D — Tim Karyawan AI</title>
+<meta name="theme-color" content="#0b1026">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#0b1026;color:#fff}
+#scene{position:fixed;inset:0;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;z-index:10;padding:14px 16px 20px;background:linear-gradient(180deg,rgba(5,8,20,.82),transparent);pointer-events:none;text-align:center}
+header h1{font-size:20px;letter-spacing:.3px}
+header p{font-size:12.5px;opacity:.82;margin-top:2px}
+#chips{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;overflow-x:auto;padding:12px 12px 16px;background:linear-gradient(0deg,rgba(5,8,20,.85),transparent)}
+.chip{flex:none;display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;padding:8px 13px;border-radius:22px;font-size:13.5px;font-weight:600;cursor:pointer;backdrop-filter:blur(4px)}
+.chip:active{background:rgba(255,255,255,.3)}
+.chip .dot{width:10px;height:10px;border-radius:50%}
+#info{position:fixed;left:12px;right:12px;bottom:74px;z-index:20;background:#fff;color:#14202b;border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:none}
+#info.show{display:block}
+#info h2{font-size:18px}
+#info .role{color:#0e7a5f;font-weight:700;font-size:13px;margin:2px 0 6px}
+#info p{font-size:14px;line-height:1.5;color:#33424f}
+#info .hint{margin-top:10px;background:#eef7f3;border-radius:10px;padding:9px 11px;font-size:12.5px;color:#20584a}
+#infoClose{position:absolute;top:8px;right:12px;background:none;border:none;font-size:20px;color:#889;cursor:pointer}
+#hint{position:fixed;top:76px;left:0;right:0;z-index:9;text-align:center;font-size:12px;opacity:.75;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<header>
+  <h1>🏢 Kantor AI 3D</h1>
+  <p>Tim karyawan AI milikmu — ketuk robotnya untuk kenalan</p>
+</header>
+<div id="hint">↔️ Geser untuk memutar ruangan • Cubit untuk zoom</div>
+<div id="info">
+  <button id="infoClose">✕</button>
+  <h2 id="infoName">Nama</h2>
+  <div class="role" id="infoRole">Jabatan</div>
+  <p id="infoDesc">Deskripsi</p>
+  <div class="hint">💬 Mau memberi tugas? Chat saja ke FikronAI di WhatsApp dan sebutkan nama karyawan ini, contoh: “<span id="infoExample">Tono, riset …</span>” — nanti dia yang mengerjakan.</div>
+</div>
+<div id="chips"></div>
+<script src="three.min.js"></script>
+<script>
+"use strict";
+/* ============ DATA KARYAWAN ============ */
+const TEAM = [
+  { id:"anca", name:"Anca", role:"Project Manager", color:0x14b8a6, desc:"Koordinator tim. Mengatur tugas, membagi pekerjaan ke anggota lain, dan memastikan semuanya selesai dengan rapi.", example:"Anca, atur jadwal posting minggu ini" },
+  { id:"mu", name:"Mu", role:"Desainer Grafis 🎨", color:0x8b5cf6, desc:"Spesialis visual: poster, logo, banner, dan desain buat media sosial atau keperluan desa.", example:"Mu, buatkan poster pengumuman arisan" },
+  { id:"cipu", name:"Cipu", role:"Editor Video 🎬", color:0xef4444, desc:"Mengedit video: memotong, menambah teks dan musik, menyiapkan konten buat Reels/TikTok/YouTube.", example:"Cipu, edit video kegiatan kemarin" },
+  { id:"jaka", name:"Jaka", role:"QC Visual 🔍", color:0xf59e0b, desc:"Pemeriksa kualitas. Mengecek hasil desain dan video sebelum dikirim ke kamu, supaya tidak ada yang salah.", example:"Jaka, periksa poster ini dulu" },
+  { id:"tono", name:"Tono", role:"Riset 🔎", color:0x3b82f6, desc:"Pemburu informasi: mencari harga, berita, dan data dari internet lalu merangkumnya buat kamu.", example:"Tono, riset harga HP bekas terbaru" },
+  { id:"dani", name:"Dani", role:"Coding 💻", color:0x22c55e, desc:"Programmer tim: membuat aplikasi dan website, serta memperbaiki error atau bug.", example:"Dani, buatkan aplikasi kas sederhana" }
+];
+/* ============ SCENE ============ */
+const container = document.getElementById("scene");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1026);
+scene.fog = new THREE.Fog(0x0b1026, 18, 34);
+const camera = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 0.95);
+key.position.set(6, 10, 7); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = -9; key.shadow.camera.right = 9; key.shadow.camera.top = 9; key.shadow.camera.bottom = -9;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0x88aaff, 0.3); fill.position.set(-6, 4, -4); scene.add(fill);
+/* Lantai kantor */
+const floor = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 9.5, 0.3, 48), new THREE.MeshStandardMaterial({ color:0x1c2440, roughness:0.9 }));
+floor.position.y = -0.15; floor.receiveShadow = true; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(9.5, 0.07, 10, 64), new THREE.MeshBasicMaterial({ color:0x14b8a6 }));
+ring.rotation.x = Math.PI/2; ring.position.y = 0.02; scene.add(ring);
+/* Bintang-bintang kecil di latar */
+(function(){ const g = new THREE.BufferGeometry(); const pts = []; for(let i=0;i<350;i++){ const a = Math.random()*Math.PI*2, r = 16 + Math.random()*22, y = Math.random()*14 - 2; pts.push(Math.cos(a)*r, y, Math.sin(a)*r); } g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xffffff, size:0.14 }))); })();
+function mat(color, opts = {}){ return new THREE.MeshStandardMaterial({ color, roughness:0.55, metalness:0.15, ...opts }); }
+function box(w,h,d,color,x=0,y=0,z=0){ const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color)); m.position.set(x,y,z); m.castShadow = true; return m; }
+function sph(r,color,x=0,y=0,z=0,opts){ const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat(color, opts)); m.position.set(x,y,z); m.castShadow = true; return m; }
+function cyl(rt,rb,h,color,x=0,y=0,z=0,seg=24){ const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color)); m.position.set(x,y,z); m.castShadow = true; return m; }
+/* Meja + monitor */
+function makeDesk(){
+  const g = new THREE.Group();
+  g.add(box(2.3, 0.1, 1.0, 0x334155, 0, 0.78, 0));
+  g.add(box(0.09, 0.78, 0.9, 0x273449, -1.05, 0.39, 0));
+  g.add(box(0.09, 0.78, 0.9, 0x273449, 1.05, 0.39, 0));
+  const mon = box(1.05, 0.68, 0.06, 0x0f172a, 0, 1.28, -0.18);
+  g.add(mon);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.57), new THREE.MeshBasicMaterial({ color:0x38bdf8 }));
+  scr.position.set(0, 1.28, -0.145); scr.rotation.y = Math.PI; g.add(scr);
+  g.add(box(0.1, 0.32, 0.1, 0x0f172a, 0, 0.95, -0.18));
+  g.add(box(0.8, 0.04, 0.3, 0x1e293b, 0, 0.86, 0.22));
+  return g;
+}
+/* Label nama (sprite dari canvas) */
+function makeLabel(text, colorCss){
+  const c = document.createElement("canvas"); c.width = 256; c.height = 84;
+  const x = c.getContext("2d");
+  x.fillStyle = "rgba(8,12,28,0.82)"; x.beginPath(); if(x.roundRect) x.roundRect(28, 10, 200, 62, 31); else x.rect(28, 10, 200, 62); x.fill();
+  x.fillStyle = colorCss; x.beginPath(); x.arc(66, 41, 13, 0, Math.PI*2); x.fill();
+  x.fillStyle = "#ffffff"; x.font = "bold 34px system-ui, sans-serif"; x.textBaseline = "middle";
+  x.fillText(text, 90, 44);
+  const tex = new THREE.CanvasTexture(c);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sp.scale.set(1.7, 0.56, 1);
+  return sp;
+}
+/* ============ ROBOT FACTORY ============ */
+function makeRobot(member){
+  const g = new THREE.Group();
+  const accent = member.color;
+  const white = 0xf1f5f9, dark = 0x1e293b;
+  /* badan */
+  const body = box(0.92, 1.0, 0.58, white, 0, 1.15, 0); g.add(body);
+  const chest = box(0.6, 0.5, 0.06, accent, 0, 1.22, 0.3); g.add(chest);
+  g.add(sph(0.09, 0xffffff, 0, 1.22, 0.35, { emissive: accent, emissiveIntensity: 0.7 }));
+  /* kepala */
+  const head = new THREE.Group(); head.position.set(0, 2.02, 0); g.add(head);
+  head.add(box(0.78, 0.62, 0.66, white, 0, 0, 0));
+  const face = box(0.62, 0.42, 0.05, dark, 0, -0.02, 0.33); head.add(face);
+  const eyes = [];
+  if(member.id === "jaka"){
+    /* mata kamera besar */
+    const cam = cyl(0.17, 0.17, 0.1, 0x0ea5e9, 0, 0.0, 0.38); cam.rotation.x = Math.PI/2; head.add(cam);
+    const lens = cyl(0.09, 0.09, 0.11, 0x111827, 0, 0, 0.4); lens.rotation.x = Math.PI/2; head.add(lens);
+    head.add(sph(0.035, 0x7dd3fc, 0.03, 0.03, 0.46, { emissive: 0x38bdf8, emissiveIntensity: 1 }));
+  } else {
+    const eL = sph(0.055, 0x7dd3fc, -0.14, 0.02, 0.37, { emissive: 0x38bdf8, emissiveIntensity: 0.9 });
+    const eR = sph(0.055, 0x7dd3fc, 0.14, 0.02, 0.37, { emissive: 0x38bdf8, emissiveIntensity: 0.9 });
+    head.add(eL, eR); eyes.push(eL, eR);
+  }
+  /* antena standar */
+  if(member.id !== "tono"){
+    g.add(cyl(0.02, 0.02, 0.3, dark, 0, 2.5, 0));
+    g.add(sph(0.055, accent, 0, 2.68, 0, { emissive: accent, emissiveIntensity: 0.6 }));
+  }
+  /* lengan */
+  const armL = new THREE.Group(); armL.position.set(-0.56, 1.52, 0); g.add(armL);
+  armL.add(cyl(0.09, 0.09, 0.62, white, 0, -0.28, 0)); armL.add(sph(0.1, accent, 0, -0.62, 0));
+  const armR = new THREE.Group(); armR.position.set(0.56, 1.52, 0); g.add(armR);
+  armR.add(cyl(0.09, 0.09, 0.62, white, 0, -0.28, 0)); armR.add(sph(0.1, accent, 0, -0.62, 0));
+  /* kaki / roda dasar */
+  g.add(cyl(0.3, 0.38, 0.22, dark, 0, 0.52, 0));
+  g.add(cyl(0.42, 0.46, 0.1, accent, 0, 0.36, 0));
+  /* ===== aksesoris khas ===== */
+  let recLight = null;
+  if(member.id === "mu"){
+    const beret = cyl(0.42, 0.46, 0.13, 0x7c3aed, 0.06, 2.4, 0); beret.rotation.z = 0.16; g.add(beret);
+    g.add(sph(0.05, 0x7c3aed, 0.06, 2.5, 0));
+    const tablet = box(0.55, 0.72, 0.05, 0x111827, -0.72, 0.95, 0.25); tablet.rotation.x = -0.5; g.add(tablet);
+    const tscr = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.62), new THREE.MeshBasicMaterial({ color: 0xc4b5fd }));
+    tscr.position.set(-0.72, 0.99, 0.29); tscr.rotation.x = -0.5; g.add(tscr);
+    const stylus = cyl(0.02, 0.02, 0.42, 0xfbbf24, 0.62, 1.0, 0.2); stylus.rotation.z = 0.7; g.add(stylus);
+  }
+  if(member.id === "cipu"){
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.055, 10, 24, Math.PI), mat(0x111827));
+    band.position.set(0, 2.06, 0); band.rotation.z = 0; g.add(band);
+    const padL = cyl(0.11, 0.11, 0.16, 0x111827, -0.44, 2.0, 0); padL.rotation.z = Math.PI/2; g.add(padL);
+    const padR = cyl(0.11, 0.11, 0.16, 0x111827, 0.44, 2.0, 0); padR.rotation.z = Math.PI/2; g.add(padR);
+    recLight = sph(0.05, 0xff2222, 0.3, 2.42, 0.2, { emissive: 0xff0000, emissiveIntensity: 1.4 });
+    g.add(recLight);
+    g.add(cyl(0.02, 0.02, 0.22, dark, 0.3, 2.28, 0.2));
+  }
+  if(member.id === "tono"){
+    g.add(cyl(0.025, 0.025, 0.55, dark, 0.25, 2.6, 0));
+    g.add(sph(0.07, 0x3b82f6, 0.25, 2.92, 0, { emissive: 0x3b82f6, emissiveIntensity: 0.8 }));
+    const mag = new THREE.Group(); mag.position.set(0.68, 0.92, 0.3); mag.rotation.z = -0.5; g.add(mag);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 10, 28), mat(0x94a3b8)); mag.add(rim);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.15, 28), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
+    mag.add(glass);
+    mag.add(cyl(0.03, 0.03, 0.26, 0x92400e, 0, -0.28, 0));
+  }
+  if(member.id === "dani"){
+    const kb = box(1.0, 0.06, 0.36, 0x111827, 0, 0.98, 0.48); kb.rotation.x = 0.35; g.add(kb);
+    const kc = document.createElement("canvas"); kc.width = 128; kc.height = 48;
+    const kx = kc.getContext("2d"); kx.fillStyle = "#1f2937"; kx.fillRect(0,0,128,48); kx.fillStyle = "#4ade80";
+    for(let r=0;r<3;r++) for(let i=0;i<8;i++) kx.fillRect(6 + i*15, 6 + r*14, 11, 9);
+    const ktex = new THREE.CanvasTexture(kc);
+    const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.3), new THREE.MeshBasicMaterial({ map: ktex }));
+    keys.position.set(0, 1.02, 0.55); keys.rotation.x = -Math.PI/2 + 0.35; g.add(keys);
+    armL.rotation.x = -0.7; armR.rotation.x = -0.7;
+  }
+  if(member.id === "anca"){
+    g.add(box(0.5, 0.16, 0.05, 0xfbbf24, 0, 1.62, 0.3));
+  }
+  const label = makeLabel(member.name, "#" + accent.toString(16).padStart(6, "0"));
+  label.position.set(0, 3.05, 0); g.add(label);
+  g.traverse(o => { o.userData.memberId = member.id; });
+  return { group: g, head, eyes, recLight, baseY: 0 };
+}
+/* ============ PENEMPATAN ============ */
+const robots = [];
+const positions = [
+  { x:-4.6, z:-2.4, ry: 0.35 }, { x:0, z:-3.1, ry: 0 }, { x:4.6, z:-2.4, ry: -0.35 },
+  { x:-4.6, z: 2.2, ry: 0.5 }, { x:0, z: 2.9, ry: 0 }, { x:4.6, z: 2.2, ry: -0.5 }
+];
+TEAM.forEach((m, i) => {
+  const p = positions[i];
+  const desk = makeDesk(); desk.position.set(p.x, 0, p.z + 0.55); desk.rotation.y = p.ry + Math.PI; scene.add(desk);
+  const r = makeRobot(m);
+  r.group.position.set(p.x, 0, p.z);
+  r.group.rotation.y = p.ry;
+  r.phase = Math.random() * Math.PI * 2;
+  scene.add(r.group);
+  robots.push(r);
+});
+/* ============ UI: chips + info ============ */
+const infoEl = document.getElementById("info");
+function showInfo(m){
+  document.getElementById("infoName").textContent = m.name;
+  document.getElementById("infoRole").textContent = m.role;
+  document.getElementById("infoDesc").textContent = m.desc;
+  document.getElementById("infoExample").textContent = m.example;
+  infoEl.classList.add("show");
+}
+document.getElementById("infoClose").onclick = () => infoEl.classList.remove("show");
+const chipsEl = document.getElementById("chips");
+TEAM.forEach(m => {
+  const b = document.createElement("button"); b.className = "chip";
+  b.innerHTML = `<span class="dot" style="background:#${m.color.toString(16).padStart(6,"0")}"></span>${m.name}`;
+  b.onclick = () => { focusRobot(m.id); showInfo(m); };
+  chipsEl.appendChild(b);
+});
+/* ============ KAMERA: orbit sederhana ============ */
+let theta = 0, phi = 1.05, radius = 12.5, targetTheta = 0, autoSpin = true, lastTouch = 0;
+let focusPoint = new THREE.Vector3(0, 1.2, 0), targetFocus = new THREE.Vector3(0, 1.2, 0), targetRadius = 12.5;
+function focusRobot(id){
+  const idx = TEAM.findIndex(t => t.id === id); if(idx < 0) return;
+  const p = positions[idx];
+  targetFocus.set(p.x * 0.55, 1.4, p.z * 0.55);
+  targetTheta = Math.atan2(p.x, p.z) * 0.6;
+  targetRadius = 8.2; autoSpin = false; lastTouch = performance.now();
+}
+const el = renderer.domElement;
+let dragging = false, px = 0, py = 0, downX = 0, downY = 0, pinchD = 0;
+el.addEventListener("pointerdown", e => { dragging = true; px = downX = e.clientX; py = downY = e.clientY; autoSpin = false; lastTouch = performance.now(); });
+addEventListener("pointermove", e => {
+  if(!dragging) return;
+  targetTheta -= (e.clientX - px) * 0.005;
+  phi -= (e.clientY - py) * 0.003; phi = Math.max(0.45, Math.min(1.35, phi));
+  px = e.clientX; py = e.clientY; lastTouch = performance.now();
+});
+addEventListener("pointerup", e => {
+  if(dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 7) handleTap(e.clientX, e.clientY);
+  dragging = false;
+});
+el.addEventListener("wheel", e => { e.preventDefault(); targetRadius = Math.max(6, Math.min(17, targetRadius + e.deltaY * 0.01)); autoSpin = false; lastTouch = performance.now(); }, { passive:false });
+el.addEventListener("touchmove", e => {
+  if(e.touches.length === 2){
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    if(pinchD) targetRadius = Math.max(6, Math.min(17, targetRadius + (pinchD - d) * 0.02));
+    pinchD = d; autoSpin = false; lastTouch = performance.now();
+  }
+}, { passive:true });
+el.addEventListener("touchend", () => pinchD = 0);
+/* ============ TAP ROBOT ============ */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function handleTap(cx, cy){
+  mouse.x = (cx / innerWidth) * 2 - 1; mouse.y = -(cy / innerHeight) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObjects(scene.children, true);
+  for(const h of hits){
+    const id = h.object.userData.memberId;
+    if(id){ const m = TEAM.find(t => t.id === id); focusRobot(id); showInfo(m); return; }
+  }
+}
+/* ============ ANIMASI ============ */
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  if(autoSpin && performance.now() - lastTouch > 5000) targetTheta += 0.0016;
+  if(!autoSpin && performance.now() - lastTouch > 9000){ autoSpin = true; targetFocus.set(0, 1.2, 0); targetRadius = 12.5; }
+  theta += (targetTheta - theta) * 0.06;
+  radius += (targetRadius - radius) * 0.06;
+  focusPoint.lerp(targetFocus, 0.06);
+  camera.position.set(
+    focusPoint.x + radius * Math.sin(phi) * Math.sin(theta),
+    focusPoint.y + radius * Math.cos(phi),
+    focusPoint.z + radius * Math.sin(phi) * Math.cos(theta)
+  );
+  camera.lookAt(focusPoint);
+  robots.forEach((r, i) => {
+    r.group.position.y = Math.sin(t * 1.4 + r.phase) * 0.07 + 0.05;
+    r.group.rotation.y = positions[i].ry + Math.sin(t * 0.5 + r.phase) * 0.08;
+    const blink = (Math.sin(t * 0.9 + r.phase * 3) > 0.985) ? 0.12 : 1;
+    r.eyes.forEach(e => e.scale.y = blink);
+    if(r.recLight) r.recLight.material.emissiveIntensity = (Math.sin(t * 4) > 0) ? 1.6 : 0.15;
+  });
+  renderer.render(scene, camera);
+}
+animate();
+addEventListener("resize", () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
+</script>
+</body>
+</html>
