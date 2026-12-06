@@ -534,7 +534,7 @@ async function sendTask(emp, composed){
     watchMap[id] = { emp: emp.id, status: "baru" };
     saveWatch();
     if(!threads[emp.id]) threads[emp.id] = [];
-    threads[emp.id].push({ from: "bot", text: `✅ Terkirim! Tugas #${id} masuk antrean kantor. ${emp.name} akan mengambilnya dalam ±3 menit — status dan hasilnya muncul di sini.` });
+    threads[emp.id].push({ from: "bot", text: `✅ Terkirim! Tugas #${id} masuk antrean kantor. ${emp.name} akan mengambilnya dalam ±1 menit — status dan hasilnya muncul di sini.` });
   } catch(err) {
     if(!threads[emp.id]) threads[emp.id] = [];
     threads[emp.id].push({ from: "bot", text: "⚠️ Gagal mengirim ke server. Periksa koneksi internet lalu coba lagi ya." });
