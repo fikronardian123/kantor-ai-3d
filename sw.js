@@ -1,4 +1,4 @@
-const CACHE = "kantor-ai-v6";
+const CACHE = "kantor-ai-v7";
 const CORE = ["./", "./index.html", "./three.min.js", "./manifest.json", "./icon.svg"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
