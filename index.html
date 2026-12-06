@@ -30,6 +30,16 @@ header p{font-size:12.5px;opacity:.82;margin-top:2px}
 #infoTask{margin-top:12px;width:100%;background:#22c55e;color:#fff;border:none;padding:12px;border-radius:10px;font-size:14.5px;font-weight:700;cursor:pointer}
 #chatBtn{position:fixed;top:108px;right:12px;z-index:15;background:#22c55e;color:#fff;border:none;padding:11px 15px;border-radius:24px;font-size:13.5px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer}
 #discBtn{position:fixed;top:156px;right:12px;z-index:15;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);padding:9px 13px;border-radius:24px;font-size:12.5px;font-weight:700;cursor:pointer;backdrop-filter:blur(4px)}
+#reportBtn{position:fixed;top:108px;left:12px;z-index:15;background:#f59e0b;color:#fff;border:none;padding:11px 15px;border-radius:24px;font-size:13.5px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer}
+#reportBadge{position:absolute;top:-6px;right:-4px;background:#ef4444;color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:none;align-items:center;justify-content:center;padding:0 5px}
+#reportClose{background:rgba(255,255,255,.12);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:15px;cursor:pointer}
+#reportPanel{position:fixed;left:0;right:0;bottom:0;z-index:30;height:74vh;background:#0f172a;border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;transform:translateY(105%);transition:transform .3s ease}
+#reportPanel.open{transform:translateY(0)}
+#reportList{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;background:rgba(255,255,255,.04)}
+.rep{background:rgba(255,255,255,.1);border-radius:12px;padding:11px 13px}
+.rep h4{font-size:12px;color:#fbbf24;margin-bottom:4px;font-weight:700}
+.rep p{font-size:14px;line-height:1.55}
+.repEmpty{opacity:.7;font-size:13.5px;text-align:center;padding:22px 10px;line-height:1.6}
 #chatPanel{position:fixed;left:0;right:0;bottom:0;z-index:30;height:74vh;background:#0f172a;border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;transform:translateY(105%);transition:transform .3s ease}
 #chatPanel.open{transform:translateY(0)}
 #chatHead{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 8px}
@@ -70,6 +80,17 @@ header p{font-size:12.5px;opacity:.82;margin-top:2px}
 </div>
 <button id="chatBtn">💬 Buat Tugas</button>
 <button id="discBtn">🗨️ Diskusi Tim: ON</button>
+<button id="reportBtn">📋 Laporan Nensi<span id="reportBadge">0</span></button>
+<div id="reportPanel">
+  <div id="chatHead">
+    <div>
+      <div id="chatTitle">📋 Laporan dari Nensi</div>
+      <div id="chatSub">Manajer → untuk Bos Fikron</div>
+    </div>
+    <button id="reportClose">✕</button>
+  </div>
+  <div id="reportList"></div>
+</div>
 <div id="chatPanel">
   <div id="chatHead">
     <div>
@@ -185,7 +206,7 @@ function makeRobot(member){
     head.add(eL, eR); eyes.push(eL, eR);
   }
   /* antena standar */
-  if(member.id !== "tono"){
+  if(member.id !== "tono" && member.id !== "bos"){
     g.add(cyl(0.02, 0.02, 0.3, dark, 0, 2.5, 0));
     g.add(sph(0.055, accent, 0, 2.68, 0, { emissive: accent, emissiveIntensity: 0.6 }));
   }
@@ -238,6 +259,14 @@ function makeRobot(member){
   if(member.id === "anca"){
     g.add(box(0.5, 0.16, 0.05, 0xfbbf24, 0, 1.62, 0.3));
   }
+  if(member.id === "bos"){
+    g.add(cyl(0.03, 0.13, 0.52, 0xdc2626, 0, 1.28, 0.35));
+    g.add(sph(0.09, 0xffffff, 0, 1.05, 0.36, { emissive: 0xf59e0b, emissiveIntensity: 0.5 }));
+    g.add(cyl(0.3, 0.36, 0.2, 0xf59e0b, 0, 2.44, 0));
+    g.add(sph(0.06, 0xf59e0b, -0.22, 2.6, 0));
+    g.add(sph(0.07, 0xf59e0b, 0, 2.64, 0));
+    g.add(sph(0.06, 0xf59e0b, 0.22, 2.6, 0));
+  }
   const label = makeLabel(member.name, "#" + accent.toString(16).padStart(6, "0"));
   label.position.set(0, 3.05, 0); g.add(label);
   g.traverse(o => { o.userData.memberId = member.id; });
@@ -245,6 +274,7 @@ function makeRobot(member){
 }
 /* ============ PENEMPATAN ============ */
 const robots = [];
+const robotById = {};
 const positions = [
   { x:-3.4, z:-1.9, ry: 0.35 }, { x:0, z:-2.5, ry: 0 }, { x:3.4, z:-1.9, ry: -0.35 },
   { x:-3.4, z: 1.8, ry: 0.5 }, { x:0, z: 2.4, ry: 0 }, { x:3.4, z: 1.8, ry: -0.5 }
@@ -260,7 +290,20 @@ TEAM.forEach((m, i) => {
   r.phase = Math.random() * Math.PI * 2;
   scene.add(r.group);
   robots.push(r);
+  robotById[m.id] = r;
 });
+/* ===== BOS FIKRON ===== */
+const platform = cyl(1.25, 1.5, 0.25, 0x273449, 0, 0.125, -4.3); scene.add(platform);
+const platRing = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.05, 10, 40), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+platRing.rotation.x = Math.PI/2; platRing.position.set(0, 0.26, -4.3); scene.add(platRing);
+const bossR = makeRobot({ id: "bos", name: "Bos Fikron", color: 0xf59e0b });
+bossR.bubble = makeBubble();
+bossR.group.add(bossR.bubble.sp);
+bossR.group.scale.setScalar(1.22);
+bossR.group.position.set(0, 0.25, -4.3);
+bossR.phase = 1.3;
+scene.add(bossR.group);
+robotById["bos"] = bossR;
 /* ============ GELEMBUNG DISKUSI TIM ============ */
 function makeBubble(){
   const c = document.createElement("canvas"); c.width = 512; c.height = 288;
@@ -289,6 +332,7 @@ function drawBubble(b, text){
 }
 const SCRIPT = [
   ["anca", "Tim, kita mulai kerja hari ini ya! 💪"],
+  ["bos", "Bagus, kerjakan ya tim! 👍"],
   ["tono", "Siap! Aku cek info terbaru dulu 🔍"],
   ["mu", "Aku siapin desainnya 🎨"],
   ["cipu", "Video kemarin lagi kuproses 🎬"],
@@ -300,6 +344,7 @@ const SCRIPT = [
   ["cipu", "Videoku udah jadi, kukirim ke Jaka 🎬"],
   ["jaka", "Sudah kucek — aman dan bagus! ✅"],
   ["dani", "Fitur barunya jalan tanpa error 🎉"],
+  ["bos", "Mantap! Aku tunggu laporannya 📋"],
   ["anca", "Kerja bagus, tim! Kubuat laporan ke Bos Fikron 📋"]
 ];
 let discOn = true, discIdx = 0, discTimer = 99;
@@ -307,7 +352,7 @@ const discBtn = document.getElementById("discBtn");
 discBtn.onclick = () => {
   discOn = !discOn;
   discBtn.textContent = discOn ? "🗨️ Diskusi Tim: ON" : "🗨️ Diskusi Tim: OFF";
-  if(!discOn) robots.forEach(r => r.bubble.sp.visible = false);
+  if(!discOn) Object.values(robotById).forEach(r => r.bubble.sp.visible = false);
   discTimer = 99;
 };
 /* ============ UI: chips + info ============ */
@@ -334,13 +379,13 @@ TEAM.forEach(m => {
 function defaultRadius(){
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
   const tanH = tanV * (innerWidth / innerHeight);
-  const needW = 5.8 / tanH;
+  const needW = 6.3 / tanH;
   const needH = 3.0 / tanV;
   return Math.max(12.5, Math.min(32, Math.max(needW, needH)));
 }
 let overview = true;
 let theta = 0, phi = 1.1, radius = defaultRadius(), targetTheta = 0, autoSpin = true, lastTouch = 0;
-let focusPoint = new THREE.Vector3(0, 1.25, 0), targetFocus = new THREE.Vector3(0, 1.25, 0), targetRadius = defaultRadius();
+let focusPoint = new THREE.Vector3(0, 1.25, -0.5), targetFocus = new THREE.Vector3(0, 1.25, -0.5), targetRadius = defaultRadius();
 function focusRobot(id){
   const idx = TEAM.findIndex(t => t.id === id); if(idx < 0) return;
   const p = positions[idx];
@@ -378,6 +423,7 @@ function handleTap(cx, cy){
   const hits = ray.intersectObjects(scene.children, true);
   for(const h of hits){
     const id = h.object.userData.memberId;
+    if(id === "bos"){ openReport(); return; }
     if(id){ const m = TEAM.find(t => t.id === id); focusRobot(id); showInfo(m); return; }
   }
 }
@@ -391,15 +437,15 @@ function animate(){
     discTimer += delta;
     if(discTimer > 2.9){
       discTimer = 0;
-      robots.forEach(r => r.bubble.sp.visible = false);
+      Object.values(robotById).forEach(r => r.bubble.sp.visible = false);
       const [id, text] = SCRIPT[discIdx % SCRIPT.length];
       discIdx++;
-      const idx = TEAM.findIndex(m => m.id === id);
-      if(idx >= 0){ drawBubble(robots[idx].bubble, text); robots[idx].bubble.sp.visible = true; }
+      const rr = robotById[id];
+      if(rr){ drawBubble(rr.bubble, text); rr.bubble.sp.visible = true; }
     }
   }
   if(autoSpin && performance.now() - lastTouch > 5000) targetTheta += 0.0016;
-  if(!autoSpin && performance.now() - lastTouch > 9000){ autoSpin = true; overview = true; targetFocus.set(0, 1.25, 0); targetRadius = defaultRadius(); }
+  if(!autoSpin && performance.now() - lastTouch > 9000){ autoSpin = true; overview = true; targetFocus.set(0, 1.25, -0.5); targetRadius = defaultRadius(); }
   theta += (targetTheta - theta) * 0.06;
   radius += (targetRadius - radius) * 0.06;
   focusPoint.lerp(targetFocus, 0.06);
@@ -416,6 +462,11 @@ function animate(){
     r.eyes.forEach(e => e.scale.y = blink);
     if(r.recLight) r.recLight.material.emissiveIntensity = (Math.sin(t * 4) > 0) ? 1.6 : 0.15;
   });
+  bossR.group.position.y = 0.25 + Math.sin(t * 1.1 + bossR.phase) * 0.05;
+  bossR.group.rotation.y = Math.sin(t * 0.4 + bossR.phase) * 0.1;
+  const bBlink = (Math.sin(t * 0.9 + 2.2) > 0.985) ? 0.12 : 1;
+  bossR.eyes.forEach(e => e.scale.y = bBlink);
+  if(reportIdx < REPORTS.length && t > REPORT_TIMES[reportIdx]) arriveReport();
   renderer.render(scene, camera);
 }
 animate();
@@ -458,6 +509,7 @@ function renderMsgs(){
   list.forEach(m => addMsg(m.from, m.text));
 }
 function openChat(empId){
+  document.getElementById("reportPanel").classList.remove("open");
   const m = TEAM.find(t => t.id === empId);
   if(m) chatEmp = m;
   renderPick(); renderMsgs();
@@ -493,6 +545,57 @@ document.getElementById("copyDraft").onclick = async () => {
   if(!lastDraft) return;
   try { await navigator.clipboard.writeText(lastDraft); document.getElementById("copyDraft").textContent = "Tersalin ✓"; setTimeout(() => document.getElementById("copyDraft").textContent = "Salin", 2000); } catch(e) {}
 };
+/* ============ LAPORAN MANAJER (NENSI → BOS FIKRON) ============ */
+const REPORTS = [
+  "Pagi Bos Fikron! ☀️ Laporan awal: semua staf sudah siap kerja. Tono mulai riset, Kenzie menyiapkan desain, Sarif lanjut coding, Cipu mengedit video, dan Jaka standby memeriksa hasil.",
+  "Update Bos 📊: Riset Tono sudah 80% — data yang diminta hampir lengkap semua.",
+  "Update Bos 🎨: Desain Kenzie sudah jadi draf pertama, lagi direvisi warnanya biar lebih cerah.",
+  "Update Bos 🎬: Video Cipu selesai dipotong, sekarang Jaka lagi memeriksa kualitasnya.",
+  "Update Bos 💻: Sarif melaporkan fitur baru jalan tanpa error. Aman, Bos!",
+  "Update Bos ✅: Hasil kerja Cipu dan Kenzie sudah lolos pemeriksaan Jaka. Semua sesuai standar.",
+  "Laporan akhir Bos Fikron 📋: Semua tugas hari ini SELESAI. Tim siap menerima tugas baru dari Bos kapan saja. Terima kasih, Bos! 🙏"
+];
+const REPORT_TIMES = [6, 40, 74, 108, 142, 176, 210];
+let reportIdx = 0, reportUnread = 0;
+const reportPanel = document.getElementById("reportPanel");
+const reportList = document.getElementById("reportList");
+const reportBadge = document.getElementById("reportBadge");
+function renderReports(){
+  reportList.innerHTML = "";
+  if(reportIdx === 0){
+    const d = document.createElement("div"); d.className = "repEmpty";
+    d.textContent = "Belum ada laporan. Nensi akan mengirim laporan berkala selama aplikasi ini terbuka…";
+    reportList.appendChild(d); return;
+  }
+  for(let i = 0; i < reportIdx; i++){
+    const item = document.createElement("div"); item.className = "rep";
+    const h = document.createElement("h4"); h.textContent = `👩‍💼 Nensi — Manajer • Laporan ${i + 1}`;
+    const p = document.createElement("p"); p.textContent = REPORTS[i];
+    item.appendChild(h); item.appendChild(p);
+    reportList.appendChild(item);
+  }
+  reportList.scrollTop = reportList.scrollHeight;
+}
+function arriveReport(){
+  reportIdx++;
+  if(reportPanel.classList.contains("open")){ renderReports(); }
+  else {
+    reportUnread++;
+    reportBadge.textContent = reportUnread;
+    reportBadge.style.display = "flex";
+    const nensi = robotById["anca"];
+    if(nensi){ drawBubble(nensi.bubble, "📋 Bos, ada laporan baru dariku!"); nensi.bubble.sp.visible = true; discTimer = 0; }
+  }
+}
+function openReport(){
+  chatPanel.classList.remove("open");
+  renderReports();
+  reportPanel.classList.add("open");
+  reportUnread = 0;
+  reportBadge.style.display = "none";
+}
+document.getElementById("reportBtn").onclick = openReport;
+document.getElementById("reportClose").onclick = () => reportPanel.classList.remove("open");
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 </script>
 </body>
