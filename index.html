@@ -57,7 +57,7 @@ header p{font-size:12.5px;opacity:.82;margin-top:2px}
 <div id="scene"></div>
 <header>
   <h1>🏢 Kantor AI 3D</h1>
-  <p>Tim karyawan AI milikmu — ketuk robotnya untuk kenalan</p>
+  <p>Tim karyawan AI Bos Fikron — ketuk robotnya untuk kenalan</p>
 </header>
 <div id="hint">↔️ Geser untuk memutar ruangan • Cubit untuk zoom</div>
 <div id="info">
@@ -96,12 +96,12 @@ header p{font-size:12.5px;opacity:.82;margin-top:2px}
 "use strict";
 /* ============ DATA KARYAWAN ============ */
 const TEAM = [
-  { id:"anca", name:"Anca", role:"Project Manager", color:0x14b8a6, desc:"Koordinator tim. Mengatur tugas, membagi pekerjaan ke anggota lain, dan memastikan semuanya selesai dengan rapi.", example:"Anca, atur jadwal posting minggu ini" },
-  { id:"mu", name:"Mu", role:"Desainer Grafis 🎨", color:0x8b5cf6, desc:"Spesialis visual: poster, logo, banner, dan desain buat media sosial atau keperluan desa.", example:"Mu, buatkan poster pengumuman arisan" },
+  { id:"anca", name:"Nensi", role:"Project Manager", color:0x14b8a6, desc:"Koordinator tim. Mengatur tugas, membagi pekerjaan ke anggota lain, dan memastikan semuanya selesai dengan rapi.", example:"Nensi, atur jadwal posting minggu ini" },
+  { id:"mu", name:"Kenzie", role:"Desainer Grafis 🎨", color:0x8b5cf6, desc:"Spesialis visual: poster, logo, banner, dan desain buat media sosial atau keperluan desa.", example:"Kenzie, buatkan poster pengumuman arisan" },
   { id:"cipu", name:"Cipu", role:"Editor Video 🎬", color:0xef4444, desc:"Mengedit video: memotong, menambah teks dan musik, menyiapkan konten buat Reels/TikTok/YouTube.", example:"Cipu, edit video kegiatan kemarin" },
   { id:"jaka", name:"Jaka", role:"QC Visual 🔍", color:0xf59e0b, desc:"Pemeriksa kualitas. Mengecek hasil desain dan video sebelum dikirim ke kamu, supaya tidak ada yang salah.", example:"Jaka, periksa poster ini dulu" },
   { id:"tono", name:"Tono", role:"Riset 🔎", color:0x3b82f6, desc:"Pemburu informasi: mencari harga, berita, dan data dari internet lalu merangkumnya buat kamu.", example:"Tono, riset harga HP bekas terbaru" },
-  { id:"dani", name:"Dani", role:"Coding 💻", color:0x22c55e, desc:"Programmer tim: membuat aplikasi dan website, serta memperbaiki error atau bug.", example:"Dani, buatkan aplikasi kas sederhana" }
+  { id:"dani", name:"Sarif", role:"Coding 💻", color:0x22c55e, desc:"Programmer tim: membuat aplikasi dan website, serta memperbaiki error atau bug.", example:"Sarif, buatkan aplikasi kas sederhana" }
 ];
 /* ============ SCENE ============ */
 const container = document.getElementById("scene");
@@ -294,13 +294,13 @@ const SCRIPT = [
   ["cipu", "Video kemarin lagi kuproses 🎬"],
   ["jaka", "Hasil akhirnya nanti kucek dulu ✔️"],
   ["dani", "Aplikasinya lagi kubangun 💻"],
-  ["anca", "Bagus! Tono riset, Mu desain, Dani coding 👍"],
+  ["anca", "Bagus! Tono riset, Kenzie desain, Sarif coding 👍"],
   ["tono", "Riset selesai, datanya lengkap! 📊"],
   ["mu", "Desainku hampir jadi, tinggal warna 🎨"],
   ["cipu", "Videoku udah jadi, kukirim ke Jaka 🎬"],
   ["jaka", "Sudah kucek — aman dan bagus! ✅"],
   ["dani", "Fitur barunya jalan tanpa error 🎉"],
-  ["anca", "Kerja bagus, tim! Kubuat laporan ke bos 📋"]
+  ["anca", "Kerja bagus, tim! Kubuat laporan ke Bos Fikron 📋"]
 ];
 let discOn = true, discIdx = 0, discTimer = 99;
 const discBtn = document.getElementById("discBtn");
