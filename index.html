@@ -275,9 +275,11 @@ function makeRobot(member){
 /* ============ PENEMPATAN ============ */
 const robots = [];
 const robotById = {};
+/* Nensi (manajer) duduk di depan para staf: tengah-depan, paling dekat kamera.
+   Urutan posisi mengikuti TEAM: [anca, mu, cipu, jaka, tono, dani] */
 const positions = [
-  { x:-3.4, z:-1.9, ry: 0.35 }, { x:0, z:-2.5, ry: 0 }, { x:3.4, z:-1.9, ry: -0.35 },
-  { x:-3.4, z: 1.8, ry: 0.5 }, { x:0, z: 2.4, ry: 0 }, { x:3.4, z: 1.8, ry: -0.5 }
+    { x:0, z: 3.1, ry: 0 }, { x:-3.4, z: 1.8, ry: 0.5 }, { x:3.4, z: 1.8, ry: -0.5 },
+    { x:-3.4, z:-1.9, ry: 0.35 }, { x:0, z:-2.5, ry: 0 }, { x:3.4, z:-1.9, ry: -0.35 }
 ];
 TEAM.forEach((m, i) => {
   const p = positions[i];
