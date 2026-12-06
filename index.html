@@ -80,7 +80,7 @@ header p{font-size:12.5px;opacity:.82;margin-top:2px}
   <div class="role" id="infoRole">Jabatan</div>
   <div id="infoStatus">Status: —</div>
   <p id="infoDesc">Deskripsi</p>
-  <div class="hint">💬 Mau memberi tugas? Chat saja ke FikronAI di WhatsApp dan sebutkan nama karyawan ini, contoh: “<span id="infoExample">Tono, riset …</span>” — nanti dia yang mengerjakan.</div>
+  <div class="hint">💬 Contoh perintah: “<span id="infoExample">Tono, riset …</span>” — ketuk tombol di bawah buat mengirim tugas langsung dari aplikasi ini.</div>
   <button id="infoTask">💬 Beri Tugas Lewat Chat di Sini</button>
 </div>
 <button id="chatBtn">💬 Buat Tugas</button>
@@ -106,11 +106,6 @@ header p{font-size:12.5px;opacity:.82;margin-top:2px}
   </div>
   <div id="chatPick"></div>
   <div id="chatMsgs"></div>
-  <div id="chatDraftBar">
-    <span>📋 Draf tugas siap dikirim</span>
-    <button id="sendWa">Kirim 📤</button>
-    <button id="copyDraft">Salin</button>
-  </div>
   <form id="chatForm">
     <input id="chatInput" placeholder="Tulis tugasnya di sini…" autocomplete="off">
     <button type="submit" id="chatSend">➤</button>
@@ -475,8 +470,10 @@ const chatPanel = document.getElementById("chatPanel");
 const chatMsgs = document.getElementById("chatMsgs");
 const chatPick = document.getElementById("chatPick");
 const chatInput = document.getElementById("chatInput");
-const draftBar = document.getElementById("chatDraftBar");
-let chatEmp = TEAM[0], lastDraft = null;
+let chatEmp = TEAM[0];
+let watchMap = {};
+try { watchMap = JSON.parse(localStorage.getItem("kantorWatch") || "{}"); } catch(e) { watchMap = {}; }
+function saveWatch(){ try { localStorage.setItem("kantorWatch", JSON.stringify(watchMap)); } catch(e) {} }
 let threads = {};
 try { threads = JSON.parse(localStorage.getItem("kantorChat") || "{}"); } catch(e) { threads = {}; }
 function saveThreads(){ try { localStorage.setItem("kantorChat", JSON.stringify(threads)); } catch(e) {} }
@@ -502,7 +499,7 @@ function renderMsgs(){
   chatMsgs.innerHTML = "";
   const list = threads[chatEmp.id] || [];
   if(!list.length){
-    addMsg("bot", `Halo! Aku ${chatEmp.name} (${chatEmp.role}). Tulis tugas buat aku di bawah ini ya — setelah itu tekan tombol Kirim 📤, tugasmu kubuatkan drafnya dan tinggal diteruskan ke FikronAI di WhatsApp biar beneran dikerjakan. 👍`);
+    addMsg("bot", `Halo! Aku ${chatEmp.name} (${chatEmp.role}). Tulis tugas buat aku di bawah ini — tugasmu langsung terkirim ke server kantor dan akan kukerjakan beneran. Status dan hasilnya muncul di sini. 👍`);
     return;
   }
   list.forEach(m => addMsg(m.from, m.text));
@@ -525,25 +522,54 @@ document.getElementById("chatForm").addEventListener("submit", e => {
   if(!threads[chatEmp.id]) threads[chatEmp.id] = [];
   threads[chatEmp.id].push({ from: "me", text });
   const composed = text.toLowerCase().startsWith(chatEmp.name.toLowerCase()) ? text : `${chatEmp.name}, ${text}`;
-  lastDraft = composed;
-  const reply = `Siap! ✅ Draf tugas buat ${chatEmp.name} sudah jadi:\n\n“${composed}”\n\nTekan tombol Kirim 📤 di bawah buat meneruskannya ke FikronAI lewat WhatsApp — di sanalah tugasnya beneran dikerjakan.`;
-  threads[chatEmp.id].push({ from: "bot", text: reply });
+  threads[chatEmp.id].push({ from: "bot", text: "📤 Mengirim tugas ke server kantor…" });
   saveThreads();
   renderMsgs();
-  draftBar.classList.add("show");
+  sendTask(chatEmp, composed);
 });
-document.getElementById("sendWa").onclick = async () => {
-  if(!lastDraft) return;
-  if(navigator.share){
-    try { await navigator.share({ text: lastDraft }); } catch(e) {}
-  } else {
-    try { await navigator.clipboard.writeText(lastDraft); document.getElementById("sendWa").textContent = "Tersalin ✓"; setTimeout(() => document.getElementById("sendWa").textContent = "Kirim 📤", 2000); } catch(e) {}
+async function sendTask(emp, composed){
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/kantor_tasks`, {
+      method: "POST",
+      headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({ staff: emp.id, text: composed, status: "baru" })
+    });
+    if(!res.ok) throw new Error("http " + res.status);
+    const rows = await res.json();
+    const id = rows[0].id;
+    watchMap[id] = { emp: emp.id, status: "baru" };
+    saveWatch();
+    if(!threads[emp.id]) threads[emp.id] = [];
+    threads[emp.id].push({ from: "bot", text: `✅ Terkirim! Tugas #${id} masuk antrean kantor. ${emp.name} akan mengambilnya dalam ±3 menit — status dan hasilnya muncul di sini.` });
+  } catch(err) {
+    if(!threads[emp.id]) threads[emp.id] = [];
+    threads[emp.id].push({ from: "bot", text: "⚠️ Gagal mengirim ke server. Periksa koneksi internet lalu coba lagi ya." });
   }
-};
-document.getElementById("copyDraft").onclick = async () => {
-  if(!lastDraft) return;
-  try { await navigator.clipboard.writeText(lastDraft); document.getElementById("copyDraft").textContent = "Tersalin ✓"; setTimeout(() => document.getElementById("copyDraft").textContent = "Salin", 2000); } catch(e) {}
-};
+  saveThreads();
+  if(chatPanel.classList.contains("open") && chatEmp.id === emp.id) renderMsgs();
+}
+async function pollTasks(){
+  const ids = Object.keys(watchMap).filter(id => watchMap[id].status !== "selesai" && watchMap[id].status !== "gagal");
+  if(!ids.length) return;
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/kantor_tasks?select=id,staff,status,result&id=in.(${ids.join(",")})`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY } });
+    if(!res.ok) return;
+    const rows = await res.json();
+    let changed = false;
+    rows.forEach(row => {
+      const w = watchMap[row.id];
+      if(!w || w.status === row.status) return;
+      w.status = row.status; changed = true;
+      const emp = TEAM.find(t => t.id === row.staff) || chatEmp;
+      if(!threads[row.staff]) threads[row.staff] = [];
+      if(row.status === "proses") threads[row.staff].push({ from: "bot", text: `⏳ ${emp.name} mulai mengerjakan tugas #${row.id}…` });
+      if(row.status === "selesai") threads[row.staff].push({ from: "bot", text: `✅ Tugas #${row.id} SELESAI!\n\n${row.result || ""}` });
+      if(row.status === "gagal") threads[row.staff].push({ from: "bot", text: `⚠️ Tugas #${row.id} belum bisa diselesaikan.\n\n${row.result || ""}` });
+    });
+    if(changed){ saveWatch(); saveThreads(); if(chatPanel.classList.contains("open")) renderMsgs(); }
+  } catch(e) {}
+}
+setInterval(pollTasks, 8000);
 /* ============ REALTIME — SUPABASE ============ */
 const SB_URL = "https://yssontesjthytyqsqiha.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlzc29udGVzanRoeXR5cXNxaWhhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NDAxNzAsImV4cCI6MjExMjExNjE3MH0.Q2a3IYo4XMljn2IDYf_M82oJCqnOVTzwZJlZmqrLeKs";
